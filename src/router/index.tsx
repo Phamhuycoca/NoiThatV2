@@ -21,7 +21,7 @@ export const router = createBrowserRouter([
       { path: 'dang-nhap', element: <LoginPage /> },
 
       // Cần quyền: mọi route đặt trong đây chỉ vào được khi đường dẫn
-      // nằm trong danh sách `paths` của store (src/store/authStore.ts)
+      // nằm trong danh sách `paths` của store (src/store/authSlice.ts)
       {
         element: <RequireAccess />,
         children: [

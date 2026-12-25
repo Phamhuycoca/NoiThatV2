@@ -12,7 +12,7 @@ Giao diện web nội thất, dựng bằng React + TypeScript + Vite, dùng Ant
 | Giao diện | React 19, Ant Design 6, @ant-design/icons |
 | Style | antd-style 4 (CSS-in-JS, dùng token của theme antd) |
 | Điều hướng | react-router 8 |
-| Store | zustand 5 |
+| Store | Redux Toolkit 2, react-redux 9 |
 | Ngày giờ | dayjs (tiếng Việt) |
 | Lint | oxlint |
 
@@ -48,14 +48,17 @@ src/
 │  ├─ index.tsx         Danh sách route
 │  ├─ pages.ts          Khai báo trang lazy load
 │  └─ RequireAccess.tsx Chặn route theo quyền trong store
-├─ store/         Store dùng chung (zustand)
-│  └─ authStore.ts      Người dùng, role, đường dẫn được phép
+├─ store/         Store dùng chung (Redux Toolkit)
+│  ├─ index.ts          Tạo store, kiểu RootState / AppDispatch
+│  ├─ hooks.ts          useAppDispatch, useAppSelector
+│  ├─ authSlice.ts      Người dùng, role, đường dẫn được phép
+│  └─ authStorage.ts    Lưu phiên đăng nhập vào localStorage
 ├─ theme/         Theme chung và style toàn cục
 ├─ App.tsx
 └─ main.tsx
 ```
 
-Import từ `src` bằng alias `@/`, ví dụ `import { useAuthStore } from '@/store/authStore'`.
+Import từ `src` bằng alias `@/`, ví dụ `import { useAppSelector } from '@/store/hooks'`.
 
 ## Viết style bằng TypeScript
 
@@ -110,7 +113,7 @@ Có ba role: `admin` (quản trị viên), `staff` (nhân viên), `customer` (kh
 - Đường dẫn không được phép: hiện trang 403.
 - Menu chỉ hiện những mục mà người dùng hiện tại được vào.
 
-Role và danh sách đường dẫn được phép do API đăng nhập trả về, rồi lưu trong store `src/store/authStore.ts`. Frontend không viết cứng role nào vào trang nào; router và menu chỉ đọc từ store. Đổi quyền của một role là việc của server (ở bản demo là bảng `ROLE_PATHS` trong `src/auth/api.ts`).
+Role và danh sách đường dẫn được phép do API đăng nhập trả về, rồi lưu trong store Redux (slice `auth`, file `src/store/authSlice.ts`). Frontend không viết cứng role nào vào trang nào; router và menu chỉ đọc từ store. Đổi quyền của một role là việc của server (ở bản demo là bảng `ROLE_PATHS` trong `src/auth/api.ts`).
 
 Thêm route cần quyền: đặt vào nhóm `<RequireAccess />` trong `src/router/index.tsx`.
 
@@ -127,13 +130,21 @@ Thêm route cần quyền: đặt vào nhóm `<RequireAccess />` trong `src/rout
 Đọc store trong component:
 
 ```tsx
-const user = useAuthStore((s) => s.user)        // { name, role } hoặc null
-const paths = useAuthStore((s) => s.paths)      // ['/don-hang', '/quan-tri']
-const logout = useAuthStore((s) => s.logout)
-const allowed = useAuthStore((s) => canAccess(s.paths, '/quan-tri'))
+import { login, logout, selectCanAccess, selectPaths, selectUser } from '@/store/authSlice'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+
+const dispatch = useAppDispatch()
+const user = useAppSelector(selectUser)                       // { name, role } hoặc null
+const paths = useAppSelector(selectPaths)                     // ['/don-hang', '/quan-tri']
+const allowed = useAppSelector(selectCanAccess('/quan-tri'))  // true / false
+
+await dispatch(login({ username, password })).unwrap()        // ném lỗi nếu sai
+dispatch(logout())
 ```
 
-Đọc ngoài component (ví dụ khi gắn token vào request): `useAuthStore.getState().user`.
+Đọc ngoài component (ví dụ khi gắn token vào request): `store.getState().auth.user`, với `store` import từ `@/store`.
+
+Thêm slice mới: tạo file slice trong `src/store/` rồi khai báo vào `reducer` ở `src/store/index.ts`.
 
 ### Tài khoản mẫu
 
@@ -151,7 +162,7 @@ Mật khẩu đều là `123456`.
 
 1. Thay phần thân `loginApi` trong `src/auth/api.ts` bằng lời gọi API, trả về `{ user: { name, role }, paths }`.
 2. Xoá `DEMO_ACCOUNTS`, `ROLE_PATHS` trong file đó và khối "Tài khoản mẫu" ở `src/pages/LoginPage.tsx`.
-3. Trong `src/store/authStore.ts`, lưu token thay vì lưu cả người dùng và quyền, và lấy lại chúng từ API khi tải trang.
+3. Trong `src/store/authStorage.ts`, lưu token thay vì lưu cả người dùng và quyền, và lấy lại chúng từ API khi tải trang.
 4. API phải tự kiểm tra quyền ở phía server cho mọi dữ liệu nhạy cảm.
 
 ## Triển khai

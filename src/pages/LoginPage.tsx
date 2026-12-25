@@ -4,7 +4,8 @@ import { createStyles } from 'antd-style'
 import { Navigate, useLocation } from 'react-router'
 import { DEMO_ACCOUNTS } from '@/auth/api'
 import { ROLE_LABELS } from '@/auth/roles'
-import { useAuthStore } from '@/store/authStore'
+import { login, selectUser } from '@/store/authSlice'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
 
 const useStyles = createStyles(({ token, css }) => ({
   panel: css`
@@ -31,8 +32,8 @@ interface LoginValues {
 
 export default function LoginPage() {
   const { styles } = useStyles()
-  const user = useAuthStore((s) => s.user)
-  const login = useAuthStore((s) => s.login)
+  const dispatch = useAppDispatch()
+  const user = useAppSelector(selectUser)
   const location = useLocation()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,13 +45,16 @@ export default function LoginPage() {
   // Đăng nhập thành công -> user có giá trị -> tự chuyển về trang định vào
   if (user) return <Navigate to={from} replace />
 
-  const handleFinish = async ({ username, password }: LoginValues) => {
+  const handleFinish = async (values: LoginValues) => {
     setSubmitting(true)
     setError(null)
     try {
-      await login(username, password)
+      // unwrap(): ném lỗi nếu đăng nhập thất bại
+      await dispatch(login(values)).unwrap()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đăng nhập thất bại')
+      // Lỗi từ thunk là object thường { message }, không phải instance của Error
+      const message = (err as { message?: string } | null)?.message
+      setError(message ?? 'Đăng nhập thất bại')
       setSubmitting(false)
     }
   }

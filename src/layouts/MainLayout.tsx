@@ -3,7 +3,8 @@ import { Button, Layout, Menu, Space, Spin, Tag, Typography } from 'antd'
 import { createStyles } from 'antd-style'
 import { Link, Outlet, useLocation } from 'react-router'
 import { ROLE_LABELS } from '@/auth/roles'
-import { canAccess, useAuthStore } from '@/store/authStore'
+import { canAccess, logout, selectPaths, selectUser } from '@/store/authSlice'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
 
 const useStyles = createStyles(({ token, css, responsive }) => ({
   layout: css`
@@ -70,9 +71,9 @@ const navItems: NavItem[] = [
 export default function MainLayout() {
   const { styles } = useStyles()
   const { pathname } = useLocation()
-  const user = useAuthStore((s) => s.user)
-  const paths = useAuthStore((s) => s.paths)
-  const logout = useAuthStore((s) => s.logout)
+  const dispatch = useAppDispatch()
+  const user = useAppSelector(selectUser)
+  const paths = useAppSelector(selectPaths)
 
   // Chỉ hiện những mục menu mà người dùng hiện tại được vào
   const menuItems = navItems
@@ -95,7 +96,7 @@ export default function MainLayout() {
           <Space>
             <Typography.Text className={styles.userName}>{user.name}</Typography.Text>
             <Tag color="gold">{ROLE_LABELS[user.role]}</Tag>
-            <Button onClick={logout}>Đăng xuất</Button>
+            <Button onClick={() => dispatch(logout())}>Đăng xuất</Button>
           </Space>
         ) : (
           <Link to="/dang-nhap">
