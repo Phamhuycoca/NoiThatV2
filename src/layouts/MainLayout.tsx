@@ -2,8 +2,8 @@ import { Suspense } from 'react'
 import { Button, Layout, Menu, Space, Spin, Tag, Typography } from 'antd'
 import { createStyles } from 'antd-style'
 import { Link, Outlet, useLocation } from 'react-router'
-import { useAuth } from '@/auth/context'
-import { hasRole, ROLE_LABELS, ROUTE_ROLES, type Role } from '@/auth/roles'
+import { ROLE_LABELS } from '@/auth/roles'
+import { canAccess, useAuthStore } from '@/store/authStore'
 
 const useStyles = createStyles(({ token, css, responsive }) => ({
   layout: css`
@@ -56,25 +56,27 @@ const useStyles = createStyles(({ token, css, responsive }) => ({
 interface NavItem {
   path: string
   label: string
-  /** Bỏ trống = ai cũng thấy. */
-  roles?: readonly Role[]
+  /** true = chỉ hiện khi đường dẫn nằm trong danh sách được phép của store. */
+  requiresAccess?: boolean
 }
 
 const navItems: NavItem[] = [
   { path: '/', label: 'Trang chủ' },
   { path: '/gioi-thieu', label: 'Giới thiệu' },
-  { path: '/don-hang', label: 'Đơn hàng', roles: ROUTE_ROLES['/don-hang'] },
-  { path: '/quan-tri', label: 'Quản trị', roles: ROUTE_ROLES['/quan-tri'] },
+  { path: '/don-hang', label: 'Đơn hàng', requiresAccess: true },
+  { path: '/quan-tri', label: 'Quản trị', requiresAccess: true },
 ]
 
 export default function MainLayout() {
   const { styles } = useStyles()
   const { pathname } = useLocation()
-  const { user, logout } = useAuth()
+  const user = useAuthStore((s) => s.user)
+  const paths = useAuthStore((s) => s.paths)
+  const logout = useAuthStore((s) => s.logout)
 
-  // Chỉ hiện những mục menu mà role hiện tại được vào
+  // Chỉ hiện những mục menu mà người dùng hiện tại được vào
   const menuItems = navItems
-    .filter((item) => !item.roles || hasRole(user, item.roles))
+    .filter((item) => !item.requiresAccess || canAccess(paths, item.path))
     .map((item) => ({ key: item.path, label: <Link to={item.path}>{item.label}</Link> }))
 
   return (

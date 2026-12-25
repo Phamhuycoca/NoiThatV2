@@ -3,8 +3,8 @@ import { Alert, Button, Form, Input, Typography } from 'antd'
 import { createStyles } from 'antd-style'
 import { Navigate, useLocation } from 'react-router'
 import { DEMO_ACCOUNTS } from '@/auth/api'
-import { useAuth } from '@/auth/context'
 import { ROLE_LABELS } from '@/auth/roles'
+import { useAuthStore } from '@/store/authStore'
 
 const useStyles = createStyles(({ token, css }) => ({
   panel: css`
@@ -31,7 +31,8 @@ interface LoginValues {
 
 export default function LoginPage() {
   const { styles } = useStyles()
-  const { user, login } = useAuth()
+  const user = useAuthStore((s) => s.user)
+  const login = useAuthStore((s) => s.login)
   const location = useLocation()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)

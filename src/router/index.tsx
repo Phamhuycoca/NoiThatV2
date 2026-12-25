@@ -1,5 +1,4 @@
 import { createBrowserRouter } from 'react-router'
-import { ROUTE_ROLES } from '@/auth/roles'
 import MainLayout from '@/layouts/MainLayout'
 import {
   AboutPage,
@@ -9,7 +8,7 @@ import {
   NotFoundPage,
   OrdersPage,
 } from './pages'
-import RequireRole from './RequireRole'
+import RequireAccess from './RequireAccess'
 
 export const router = createBrowserRouter([
   {
@@ -21,14 +20,14 @@ export const router = createBrowserRouter([
       { path: 'gioi-thieu', element: <AboutPage /> },
       { path: 'dang-nhap', element: <LoginPage /> },
 
-      // Theo role: bọc route trong <RequireRole>, quyền khai báo ở src/auth/roles.ts
+      // Cần quyền: mọi route đặt trong đây chỉ vào được khi đường dẫn
+      // nằm trong danh sách `paths` của store (src/store/authStore.ts)
       {
-        element: <RequireRole roles={ROUTE_ROLES['/don-hang']} />,
-        children: [{ path: 'don-hang', element: <OrdersPage /> }],
-      },
-      {
-        element: <RequireRole roles={ROUTE_ROLES['/quan-tri']} />,
-        children: [{ path: 'quan-tri', element: <AdminPage /> }],
+        element: <RequireAccess />,
+        children: [
+          { path: 'don-hang', element: <OrdersPage /> },
+          { path: 'quan-tri', element: <AdminPage /> },
+        ],
       },
 
       { path: '*', element: <NotFoundPage /> },
