@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Alert, Button, Form, Input, Typography } from 'antd'
 import { createStyles } from 'antd-style'
 import { Navigate, useLocation } from 'react-router'
-import { DEMO_ACCOUNTS } from '@/auth/api'
+import { USE_MOCK } from '@/api/config'
+import { DEMO_ACCOUNTS } from '@/api/mock'
 import { ROLE_LABELS } from '@/auth/roles'
 import { login, selectUser } from '@/store/authSlice'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -63,22 +64,24 @@ export default function LoginPage() {
     <div className={styles.panel}>
       <Typography.Title level={3}>Đăng nhập</Typography.Title>
 
-      {/* Chỉ để thử bản demo — xoá khối này khi nối API thật */}
-      <Alert
-        className={styles.note}
-        type="info"
-        title="Tài khoản mẫu (mật khẩu đều là 123456)"
-        description={
-          <ul className={styles.accounts}>
-            {DEMO_ACCOUNTS.map((account) => (
-              <li key={account.username}>
-                <Typography.Text code>{account.username}</Typography.Text> —{' '}
-                {ROLE_LABELS[account.role]}
-              </li>
-            ))}
-          </ul>
-        }
-      />
+      {/* Chỉ hiện khi đang chạy với API giả (chưa đặt VITE_API_URL) */}
+      {USE_MOCK && (
+        <Alert
+          className={styles.note}
+          type="info"
+          title="Tài khoản mẫu (mật khẩu đều là 123456)"
+          description={
+            <ul className={styles.accounts}>
+              {DEMO_ACCOUNTS.map((account) => (
+                <li key={account.username}>
+                  <Typography.Text code>{account.username}</Typography.Text> —{' '}
+                  {ROLE_LABELS[account.role]}
+                </li>
+              ))}
+            </ul>
+          }
+        />
+      )}
 
       {error && <Alert className={styles.note} type="error" showIcon title={error} />}
 

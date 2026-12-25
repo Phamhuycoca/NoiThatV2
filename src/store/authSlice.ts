@@ -1,12 +1,13 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { loginApi } from '@/auth/api'
+import { firstValueFrom } from 'rxjs'
+import { login$, logout$, me$ } from '@/api/authApi'
 import type { User } from '@/auth/roles'
 import type { RootState } from './index'
 
 export interface AuthState {
   /** Người dùng đang đăng nhập (có role), null nếu chưa đăng nhập. */
   user: User | null
-  /** Các đường dẫn cần quyền mà người dùng được vào, do API đăng nhập trả về. */
+  /** Các đường dẫn cần quyền mà người dùng được vào, do API trả về. */
   paths: string[]
 }
 
@@ -18,25 +19,43 @@ export const emptyAuthState: AuthState = { user: null, paths: [] }
  */
 export const login = createAsyncThunk(
   'auth/login',
-  ({ username, password }: { username: string; password: string }) =>
-    loginApi(username, password),
+  async ({ username, password }: { username: string; password: string }) => {
+    const { user, paths } = await firstValueFrom(login$(username, password))
+    return { user, paths }
+  },
 )
+
+/**
+ * Chạy khi mở lại trang: hỏi API người dùng và quyền hiện tại.
+ * Access token được cấp lại từ refresh token trong cookie; nếu refresh token
+ * cũng hết hạn thì http.ts sẽ báo hết phiên và store tự đăng xuất.
+ */
+export const restoreSession = createAsyncThunk('auth/restoreSession', async () => {
+  const { user, paths } = await firstValueFrom(me$())
+  return { user, paths }
+})
+
+/** Đăng xuất: xoá phiên ở trình duyệt ngay, đồng thời báo server huỷ refresh token. */
+export const logout = createAsyncThunk('auth/logout', async () => {
+  await firstValueFrom(logout$())
+})
 
 const authSlice = createSlice({
   name: 'auth',
   initialState: emptyAuthState,
   reducers: {
-    logout: () => emptyAuthState,
+    /** Phiên hết hạn (refresh token bị từ chối). */
+    sessionExpired: () => emptyAuthState,
   },
   extraReducers: (builder) => {
-    builder.addCase(login.fulfilled, (state, action) => {
-      state.user = action.payload.user
-      state.paths = action.payload.paths
-    })
+    builder
+      .addCase(login.fulfilled, (_state, action) => action.payload)
+      .addCase(restoreSession.fulfilled, (_state, action) => action.payload)
+      .addCase(logout.pending, () => emptyAuthState)
   },
 })
 
-export const { logout } = authSlice.actions
+export const { sessionExpired } = authSlice.actions
 export default authSlice.reducer
 
 // Selector

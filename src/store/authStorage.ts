@@ -2,8 +2,9 @@ import { ROLES, type Role } from '@/auth/roles'
 import { emptyAuthState, type AuthState } from './authSlice'
 
 /**
- * Lưu phiên đăng nhập vào localStorage (bản demo).
- * Khi nối API thật: chỉ lưu token, còn user và paths lấy lại từ API khi tải trang.
+ * Lưu người dùng và quyền vào localStorage để mở lại trang là thấy ngay giao diện
+ * đã đăng nhập. Token KHÔNG lưu ở đây: access token ở bộ nhớ, refresh token ở cookie.
+ * Dữ liệu này chỉ để hiển thị; store sẽ xác nhận lại với API (restoreSession).
  */
 const STORAGE_KEY = 'noithat.auth'
 

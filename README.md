@@ -13,6 +13,7 @@ Giao diện web nội thất, dựng bằng React + TypeScript + Vite, dùng Ant
 | Style | antd-style 4 (CSS-in-JS, dùng token của theme antd) |
 | Điều hướng | react-router 8 |
 | Store | Redux Toolkit 2, react-redux 9 |
+| Gọi API | RxJS 7 (`rxjs/ajax`) |
 | Ngày giờ | dayjs (tiếng Việt) |
 | Lint | oxlint |
 
@@ -38,9 +39,16 @@ Mở http://localhost:5173/.
 
 ```
 src/
-├─ auth/          Đăng nhập
-│  ├─ roles.ts          Danh sách role, kiểu User
-│  └─ api.ts            Hàm đăng nhập (đang là hàm giả)
+├─ api/           Gọi API bằng RxJS
+│  ├─ config.ts         Địa chỉ API, bật/tắt API giả
+│  ├─ http.ts           Hàm request dùng chung, tự refresh token
+│  ├─ tokens.ts         Access token (bộ nhớ), refresh token (cookie)
+│  ├─ authApi.ts        Đăng nhập, lấy phiên, đăng xuất
+│  ├─ ordersApi.ts      API đơn hàng (mẫu)
+│  ├─ errors.ts         Kiểu lỗi ApiError
+│  └─ mock.ts           API giả dùng khi chưa có backend
+├─ auth/
+│  └─ roles.ts          Danh sách role, kiểu User
 ├─ components/    Component dùng chung
 ├─ layouts/       Khung trang (header, menu)
 ├─ pages/         Các trang
@@ -110,10 +118,10 @@ Có ba role: `admin` (quản trị viên), `staff` (nhân viên), `customer` (kh
 | `/quan-tri` | Quản trị viên |
 
 - Chưa đăng nhập mà vào trang cần quyền: chuyển sang `/dang-nhap`, đăng nhập xong quay lại trang định vào.
-- Đường dẫn không được phép: hiện trang 403.
+- Đường dẫn không được phép: bị đẩy sang `/403`, không ở lại link đó.
 - Menu chỉ hiện những mục mà người dùng hiện tại được vào.
 
-Role và danh sách đường dẫn được phép do API đăng nhập trả về, rồi lưu trong store Redux (slice `auth`, file `src/store/authSlice.ts`). Frontend không viết cứng role nào vào trang nào; router và menu chỉ đọc từ store. Đổi quyền của một role là việc của server (ở bản demo là bảng `ROLE_PATHS` trong `src/auth/api.ts`).
+Role và danh sách đường dẫn được phép do API đăng nhập trả về, rồi lưu trong store Redux (slice `auth`, file `src/store/authSlice.ts`). Frontend không viết cứng role nào vào trang nào; router và menu chỉ đọc từ store. Đổi quyền của một role là việc của server (ở API giả là bảng `ROLE_PATHS` trong `src/api/mock.ts`).
 
 Thêm route cần quyền: đặt vào nhóm `<RequireAccess />` trong `src/router/index.tsx`.
 
@@ -148,7 +156,7 @@ Thêm slice mới: tạo file slice trong `src/store/` rồi khai báo vào `red
 
 ### Tài khoản mẫu
 
-Mật khẩu đều là `123456`.
+Chỉ có khi chạy với API giả. Mật khẩu đều là `123456`.
 
 | Tài khoản | Role |
 |---|---|
@@ -156,14 +164,73 @@ Mật khẩu đều là `123456`.
 | `nhanvien` | Nhân viên |
 | `khach` | Khách hàng |
 
+## Gọi API và xác thực
+
+Mọi lời gọi API đi qua hàm `request` trong `src/api/http.ts`, trả về Observable của RxJS.
+
+```ts
+// src/api/ordersApi.ts
+export function getOrders$(): Observable<Order[]> {
+  return request<Order[]>({ url: '/orders' })
+}
+```
+
+```tsx
+// Trong component: subscribe khi vào trang, unsubscribe khi rời trang
+useEffect(() => {
+  const subscription = getOrders$().subscribe({
+    next: setOrders,
+    error: (err: Error) => setError(err.message),
+  })
+  return () => subscription.unsubscribe()
+}, [])
+```
+
+Lỗi luôn là `ApiError` có `status` và `message`. API công khai thì thêm `auth: false`.
+
+### Token
+
+| Token | Nơi giữ | Ghi chú |
+|---|---|---|
+| Access token | Bộ nhớ (biến trong `tokens.ts`) | Gắn vào header `Authorization: Bearer ...`; mất khi tải lại trang |
+| Refresh token | Cookie `refresh_token` | Dùng để xin access token mới |
+
+`request` tự xử lý:
+
+1. Chưa có access token (vừa tải lại trang): refresh trước rồi mới gọi.
+2. Server trả 401: refresh rồi gọi lại đúng một lần.
+3. Nhiều request cùng lúc gặp 401: dùng chung một lần refresh.
+4. Refresh bị từ chối: xoá token, store đăng xuất và người dùng được đưa về trang đăng nhập.
+
+Refresh token được đọc từ cookie và gửi trong body của `POST /auth/refresh`. Nếu server đặt cookie dạng HttpOnly (JS không đọc được) thì body để trống và trình duyệt tự gửi cookie, vì mọi request đều bật `withCredentials`.
+
 ### Nối API thật
 
-Đăng nhập hiện là hàm giả, phiên lưu ở localStorage, nên phân quyền mới chỉ là ẩn/hiện giao diện chứ chưa phải bảo mật. Khi có backend:
+Tạo file `.env` (mẫu ở `.env.example`):
 
-1. Thay phần thân `loginApi` trong `src/auth/api.ts` bằng lời gọi API, trả về `{ user: { name, role }, paths }`.
-2. Xoá `DEMO_ACCOUNTS`, `ROLE_PATHS` trong file đó và khối "Tài khoản mẫu" ở `src/pages/LoginPage.tsx`.
-3. Trong `src/store/authStorage.ts`, lưu token thay vì lưu cả người dùng và quyền, và lấy lại chúng từ API khi tải trang.
-4. API phải tự kiểm tra quyền ở phía server cho mọi dữ liệu nhạy cảm.
+```
+VITE_API_URL=https://api.example.com
+```
+
+Để trống thì app chạy với API giả trong `src/api/mock.ts` (access token giả hết hạn sau 30 giây để dễ thấy luồng refresh; mở Console để xem từng lời gọi).
+
+Frontend đang giả định API như sau; nếu backend khác thì sửa trong `src/api/authApi.ts` và `src/api/http.ts`:
+
+| API | Gửi | Nhận |
+|---|---|---|
+| `POST /auth/login` | `{ username, password }` | `{ access_token, refresh_token?, user: { name, role }, paths: string[] }` |
+| `POST /auth/refresh` | `{ refresh_token }` hoặc cookie | `{ access_token, refresh_token? }` |
+| `GET /auth/me` | Access token | `{ user, paths }` |
+| `POST /auth/logout` | `{ refresh_token }` hoặc cookie | Không cần nội dung |
+| `GET /orders` | Access token | Danh sách đơn hàng |
+
+Lỗi trả về dạng `{ message }` kèm mã HTTP; access token hết hạn phải trả 401.
+
+Lưu ý cho backend:
+
+- Nếu API khác tên miền với web, server phải bật CORS có `Access-Control-Allow-Credentials: true` và chỉ rõ origin (không dùng `*`).
+- Cookie refresh token nên là HttpOnly, Secure, SameSite. Cookie do JS đọc được sẽ lộ nếu trang bị chèn script lạ.
+- Người dùng và quyền lưu ở localStorage chỉ để hiển thị nhanh khi mở lại trang; API phải tự kiểm tra quyền cho mọi dữ liệu.
 
 ## Triển khai
 

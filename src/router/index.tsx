@@ -3,6 +3,7 @@ import MainLayout from '@/layouts/MainLayout'
 import {
   AboutPage,
   AdminPage,
+  ForbiddenPage,
   HomePage,
   LoginPage,
   NotFoundPage,
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'gioi-thieu', element: <AboutPage /> },
       { path: 'dang-nhap', element: <LoginPage /> },
+      { path: '403', element: <ForbiddenPage /> },
 
       // Cần quyền: mọi route đặt trong đây chỉ vào được khi đường dẫn
       // nằm trong danh sách `paths` của store (src/store/authSlice.ts)
